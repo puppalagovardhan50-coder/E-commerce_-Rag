@@ -1,17 +1,14 @@
-import ollama
+import os
+import streamlit as st
+from groq import Groq
 
 from vector_store import search_products
 
-# Local Ollama model
-LLM_MODEL = "llama3.2"
-
 
 def generate_answer(question):
-    """
-    Generate an AI answer using retrieved products.
-    """
+    """Generate an AI answer using retrieved products and Groq."""
 
-    # Retrieve matching products
+    # Retrieve matching products from ChromaDB
     products = search_products(question, limit=3)
 
     if not products:
@@ -26,7 +23,20 @@ Product Name: {product.get('name', 'Unknown')}
 Category: {product.get('category', 'Unknown')}
 Price: {product.get('price', 0)}
 Description: {product.get('description', '')}
+
 """
+
+    # Get API key securely from Streamlit Secrets
+    try:
+        api_key = st.secrets["GROQ_API_KEY"]
+    except Exception:
+        api_key = os.getenv("GROQ_API_KEY")
+
+    if not api_key:
+        return "GROQ_API_KEY is missing. Please configure Streamlit Secrets."
+
+    # Connect to Groq
+    client = Groq(api_key=api_key)
 
     # Create RAG prompt
     prompt = f"""
@@ -43,63 +53,23 @@ CUSTOMER QUESTION:
 Instructions:
 1. Recommend relevant products.
 2. Explain product features.
-3. Mention product prices.
-4. Do not invent product information.
-5. Give a simple and helpful answer.
+3. Include prices when available.
+4. Compare products when requested.
+5. Do not invent product details.
+6. Give a clear and helpful answer.
 """
 
-    # Generate response using Ollama
-    response = ollama.chat(
-        model=LLM_MODEL,
+    # Generate AI response
+    response = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
         messages=[
             {
                 "role": "user",
                 "content": prompt
             }
-        ]
+        ],
+        temperature=0.3,
+        max_tokens=800
     )
 
-    return response["message"]["content"]
-
-
-def answer(question):
-    """
-    Main function called by app.py.
-    Returns AI response and recommended products.
-    """
-
-    try:
-        products = search_products(question, limit=3)
-
-        if not products:
-            return (
-                "Sorry, no matching products were found.",
-                []
-            )
-
-        response = generate_answer(question)
-
-        return response, products
-
-    except Exception as e:
-        return f"Error generating answer: {e}", []
-
-
-# Test RAG system independently
-if __name__ == "__main__":
-
-    while True:
-        question = input("\nAsk about a product: ")
-
-        if question.lower().strip() == "exit":
-            break
-
-        response, products = answer(question)
-
-        print("\nAI Assistant:")
-        print(response)
-
-        print("\nRecommended Products:")
-
-        for product in products:
-            print(product)
+    return response.choices[0].message.content
