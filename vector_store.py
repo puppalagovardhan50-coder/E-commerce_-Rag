@@ -1,6 +1,5 @@
 import sqlite3
 import chromadb
-import ollama
 from pathlib import Path
 
 

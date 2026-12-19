@@ -36,7 +36,7 @@ Description: {product.get('description', '')}
         return "GROQ_API_KEY is missing. Please configure Streamlit Secrets."
 
     # Connect to Groq
-    client = Groq(api_key=api_key)
+    client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
     # Create RAG prompt
     prompt = f"""

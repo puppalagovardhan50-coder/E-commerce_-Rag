@@ -1,3 +1,5 @@
 streamlit
 groq
 chromadb
+python_dotenv
+sentence-transformers
